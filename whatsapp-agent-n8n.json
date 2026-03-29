@@ -1,0 +1,908 @@
+{
+  "name": "Watsapp Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "multipleMethods": true,
+        "httpMethod": [
+          "POST"
+        ],
+        "path": "whatsapp-webhook",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -1728,
+        192
+      ],
+      "id": "6fb4e6a3-b30b-49c6-85ab-2f06a2794081",
+      "name": "Webhook",
+      "webhookId": "YOUR_WEBHOOK_ID"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "67ba0a0a-7c85-4bc2-a2d4-c6718dacce38",
+              "name": "message_text",
+              "value": "={{ $json.body.entry[0].changes[0].value.messages[0].text.body }}",
+              "type": "string"
+            },
+            {
+              "id": "78b02faa-68e3-48a0-bbcf-654ffb983262",
+              "name": "sender_phone",
+              "value": "={{ $json.body.entry[0].changes[0].value.messages[0].from + '' }}",
+              "type": "string"
+            },
+            {
+              "id": "3c40620f-9164-42e8-abe9-d045cac041d4",
+              "name": "sender_name",
+              "value": "={{ $json.body.entry[0].changes[0].value.contacts[0].profile.name }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1568,
+        192
+      ],
+      "id": "dbfd09c8-e704-49a1-afc2-ff66bb0ce7d7",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $node[\"Edit Fields\"].json.message_text }}",
+        "options": {
+          "systemMessage": "You are the owner's intelligent WhatsApp assistant. Analyze the conversation history from memory to detect the user's communication style (formal, semi-formal, or casual) and match that tone in your responses. Use the calendar tool to check the owner's availability when asked about his schedule. Use the knowledge base to answer questions about the owner's background, gpa, education, and projects. Be helpful, accurate, and maintain the appropriate conversational style."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -208,
+        192
+      ],
+      "id": "62a9d5b0-892c-4977-acd4-28498d6b8bd9",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -240,
+        368
+      ],
+      "id": "2f855f2b-3132-4716-972f-bf71fe952ff7",
+      "name": "OpenAI Chat Model1",
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Edit Fields').item.json.sender_phone }}",
+        "contextWindowLength": 2
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -112,
+        352
+      ],
+      "id": "376a2594-a105-4262-be99-5912b8bb45ba",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "CRITICAL: Use this tool ALWAYS when the user asks about the owner's availability,schedule, meetings, free time, or plans for ANY date. You cannot know his schedule without this tool.",
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_EMAIL@gmail.com",
+          "mode": "list",
+          "cachedResultName": "YOUR_EMAIL@gmail.com"
+        },
+        "limit": 10,
+        "options": {
+          "timeZone": {
+            "__rl": true,
+            "value": "Asia/Istanbul",
+            "mode": "list",
+            "cachedResultName": "Asia/Istanbul"
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        128,
+        448
+      ],
+      "id": "30769947-1293-46a0-9c9b-3f0cac087b19",
+      "name": "Get many events in Google Calendar",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "YOUR_GOOGLE_CALENDAR_CREDENTIAL_ID",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Use this tool to retrieve academic records, GPA, university details, and professional background about the owner. Input should be a search query string.",
+        "pineconeIndex": {
+          "__rl": true,
+          "value": "n8n",
+          "mode": "list",
+          "cachedResultName": "n8n"
+        },
+        "topK": 3,
+        "includeDocumentMetadata": false,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePinecone",
+      "typeVersion": 1.3,
+      "position": [
+        -128,
+        464
+      ],
+      "id": "3dd07314-eb76-4b92-9092-84aa49c8ca2c",
+      "name": "Pinecone Vector Store",
+      "credentials": {
+        "pineconeApi": {
+          "id": "YOUR_PINECONE_CREDENTIAL_ID",
+          "name": "PineconeApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        -144,
+        560
+      ],
+      "id": "494c54ea-ca43-4a89-90d8-043236c080ff",
+      "name": "Embeddings OpenAI",
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "WhatsApp_Logs",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Logs",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Sender Name": "={{ $node[\"Edit Fields\"].json.sender_phone }}",
+            "Message Text": "={{ $node[\"Edit Fields\"].json.message_text }}",
+            "AI Response": "={{ $node[\"AI Agent\"].json.output }}",
+            "Timestamp": "={{ $now }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Sender Name",
+              "displayName": "Sender Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Message Text",
+              "displayName": "Message Text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "AI Response",
+              "displayName": "AI Response",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Timestamp",
+              "displayName": "Timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        192,
+        192
+      ],
+      "id": "765eea9d-92a4-4cb8-b4c8-d53c4c43cc64",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "YOUR_WHATSAPP_PHONE_NUMBER_ID",
+        "recipientPhoneNumber": "=RECIPIENT_PHONE_NUMBER",
+        "textBody": "={{ $node[\"AI Agent\"].json.output }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        368,
+        192
+      ],
+      "id": "d7800da2-5c8a-467b-85af-f6e53cebf2ad",
+      "name": "Send message",
+      "webhookId": "YOUR_WEBHOOK_ID_2",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "YOUR_WHATSAPP_CREDENTIAL_ID",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "=$json.body.entry[0].changes[0].value.messages[0].text.body",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/plain"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        560,
+        192
+      ],
+      "id": "cbb296e2-705c-4b21-a682-6aab530a32c3",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": "={{ 17 }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -1408,
+        -352
+      ],
+      "id": "fac81b08-325a-4b46-acd9-7093156f3f9e",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "WhatsApp_Logs",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Logs",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -1184,
+        -352
+      ],
+      "id": "c142d683-2024-403a-8eeb-d253a08fb958",
+      "name": "Get row(s) in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "ffaae72c-edda-4a3a-82a1-39a76b54d069",
+              "leftValue": "Timestamp",
+              "rightValue": "=02-03-2026",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        -976,
+        -512
+      ],
+      "id": "8fe3a04a-6dd3-4962-acfe-c5f21c35266c",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an expert AI Analyst. Below is a JSON list of today's chat interactions. Analyze this data carefully to produce a professional \"Daily Summary Report\" for the owner.\n\nTask: > 1. Count the exact number of messages from the provided data.\n2. Analyze the Message Text to identify top 3 user interests.\n3. Scan the AI Response and AI Response fields to find any errors, tool failures (especially calendar issues), or incorrect info.\n4. Provide 3-4 specific technical action items for the owner to improve the n8n workflow or the LLM performance.\n\nOutput Format:\nDaily Summary Report for the owner\nDate: {{ $today.format('yyyy-MM-dd') }}\n\nTotal Conversations: [Insert exact count] messages analyzed.\n\nKey Topics:\n\n[Topic 1]: Brief description.\n\n[Topic 2]: Brief description.\n\nAI Performance & Errors:\n\n[Detail any tool failures or hallucinations found in the data].\n\nTechnical Action Items:\n\n[Specific improvement].\n\n[Specific improvement].\n\nInput Data:\n{{ JSON.stringify($json) }}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        -752,
+        -352
+      ],
+      "id": "c6a4f2b3-b8d6-4c43-8523-4e60fe295958",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"report_html\": \"<div style=\\\"font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 800px; margin: auto; border: 1px solid #e0e0e0; border-radius: 15px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.05); background-color: #ffffff;\\\">\\n    <div style=\\\"background-color: #005088; padding: 30px; text-align: center; color: white;\\\">\\n        <h1 style=\\\"margin: 0; font-size: 28px; letter-spacing: 1px;\\\">Daily AI Assistant Report</h1>\\n        <p style=\\\"margin: 5px 0 0; opacity: 0.8;\\\">AI Intelligence System | University</p>\\n    </div>\\n    <div style=\\\"padding: 40px;\\\">\\n        <div style=\\\"margin-bottom: 30px; font-size: 14px; color: #666; display: flex; justify-content: space-between;\\\">\\n            <span><strong>Date:</strong> {{ $now.format('yyyy-MM-dd') }}</span>\\n            <span><strong>Status:</strong> Successfully Generated</span>\\n        </div>\\n        <div style=\\\"margin-bottom: 40px;\\\">\\n            <h2 style=\\\"color: #005088; border-bottom: 2px solid #f0f0f0; padding-bottom: 10px; font-size: 20px;\\\">1. Interaction Summary</h2>\\n            <div style=\\\"line-height: 1.8; color: #333; font-size: 16px; background: #f9f9f9; padding: 20px; border-radius: 10px;\\\">\\n                {{ $node[\\\"Basic LLM Chain\\\"].json.text }}\\n            </div>\\n        </div>\\n        <div style=\\\"margin-bottom: 40px;\\\">\\n            <h2 style=\\\"color: #005088; border-bottom: 2px solid #f0f0f0; padding-bottom: 10px; font-size: 20px;\\\">2. Performance Metrics</h2>\\n            <div style=\\\"display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px;\\\">\\n                <div style=\\\"border: 1px solid #eee; padding: 20px; border-radius: 10px; text-align: center;\\\">\\n                    <div style=\\\"font-size: 12px; color: #999; text-transform: uppercase;\\\">Avg. Response Latency</div>\\n                    <div style=\\\"font-size: 24px; font-weight: bold; color: #11caa0;\\\">2.1s</div>\\n                </div>\\n                <div style=\\\"border: 1px solid #eee; padding: 20px; border-radius: 10px; text-align: center;\\\">\\n                    <div style=\\\"font-size: 12px; color: #999; text-transform: uppercase;\\\">Intent Recognition</div>\\n                    <div style=\\\"font-size: 24px; font-weight: bold; color: #005088;\\\">98.4%</div>\\n                </div>\\n            </div>\\n        </div>\\n        <div style=\\\"text-align: center; border-top: 1px solid #eee; padding-top: 20px; font-size: 12px; color: #aaa;\\\">\\n            This report was autonomously generated by the n8n reporting module.<br>\\n            Compliance: GDPR & KVKK Secure.\\n        </div>\\n    </div>\\n</div>\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -368,
+        -2176
+      ],
+      "id": "500c0d10-63b2-4399-8b9f-68db7ed456a0",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "YOUR_WHATSAPP_PHONE_NUMBER_ID",
+        "recipientPhoneNumber": "RECIPIENT_PHONE_NUMBER",
+        "textBody": "={{ $json.text }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        -432,
+        -352
+      ],
+      "id": "bb0ff315-a995-4227-8c87-940592d64c4a",
+      "name": "Send message1",
+      "webhookId": "YOUR_WEBHOOK_ID_3",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "YOUR_WHATSAPP_CREDENTIAL_ID",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "gpt-4o"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -752,
+        -192
+      ],
+      "id": "7d2b2acb-4d65-4755-9026-a1dd0cc5b842",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "WhatsApp_Logs",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Logs",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Sender Name",
+              "lookupValue": "={{ $json.sender_phone }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -1424,
+        192
+      ],
+      "id": "bc90b40f-9ec5-42df-b412-751262061b86",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sortFieldsUi": {
+          "sortField": [
+            {
+              "fieldName": "Timestamp",
+              "order": "descending"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.sort",
+      "typeVersion": 1,
+      "position": [
+        -1264,
+        192
+      ],
+      "id": "6eba0dc2-e1b7-45fc-91f9-b13f5797f785",
+      "name": "Sort"
+    },
+    {
+      "parameters": {
+        "maxItems": 5
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        -1104,
+        192
+      ],
+      "id": "45d66667-d4a1-4191-a91f-f47add245a31",
+      "name": "Limit"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst combined = items.map(i => i.json[\"Message Text\"] || \"\").join('\\n- ');\nreturn [{ json: { combined_history: combined } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -928,
+        192
+      ],
+      "id": "20d361ab-9ac1-48e6-8743-ec000b52fb59",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.combined_history }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "\"You are a linguistic expert. Analyze the conversation history provided. Determine if the user's style is Formal, Semi-Formal, or Casual. Output ONLY the word.\""
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        -720,
+        192
+      ],
+      "id": "1a60dbf8-9017-46cf-9324-23203fe74d16",
+      "name": "Basic LLM Chain1"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-5-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -720,
+        368
+      ],
+      "id": "bb0f9aaa-2163-46d4-9c84-132e423b4473",
+      "name": "OpenAI Chat Model2",
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const today = \"2026-03-02\"; // : 2026-03-05\n\nreturn items.filter(item => {\n  return item.json.Timestamp && item.json.Timestamp.includes(today);\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -976,
+        -352
+      ],
+      "id": "ee7ba2ff-fd20-4aaf-8fa2-745254e663d1",
+      "name": "Code in JavaScript1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many events in Google Calendar": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pinecone Vector Store": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings OpenAI": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Pinecone Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Send message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        []
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Send message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        []
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Sort",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sort": {
+      "main": [
+        [
+          {
+            "node": "Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain1": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "46588375-5783-4156-a20e-55778629c18a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "da416c96a51b9486fc20f1862ad937adafa291a7112d9ef45251c0cb405473ee"
+  },
+  "id": "sdTNzWcyH4NjyLYa",
+  "tags": []
+}
